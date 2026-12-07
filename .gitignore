@@ -8,3 +8,4 @@ ios/DerivedData/
 ios/App/Pods/
 *.p8
 .dev.vars
+artifacts/*.apk
