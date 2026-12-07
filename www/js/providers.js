@@ -133,7 +133,8 @@
   g.Paymigo = {
     money,
     payments: useReal ? new PaymigoApiPaymentsProvider(g.PAYMIGO_CONFIG.apiBase, g.PAYMIGO_CONFIG.getSession) : new MockPaymentsProvider(),
-    tap: useReal && g.Capacitor && g.Capacitor.isNativePlatform && g.Capacitor.isNativePlatform() ? new NativeTapToPayProvider() : new MockTapToPayProvider(),
+    // Inside the native app, always go through the native plugin (it runs its own mock engine in test builds).
+    tap: g.Capacitor && g.Capacitor.isNativePlatform && g.Capacitor.isNativePlatform() && g.Capacitor.Plugins && g.Capacitor.Plugins.PaymigoTapToPay ? new NativeTapToPayProvider() : new MockTapToPayProvider(),
     classes: { MockPaymentsProvider, PaymigoApiPaymentsProvider, MockTapToPayProvider, NativeTapToPayProvider },
   };
 })(window);

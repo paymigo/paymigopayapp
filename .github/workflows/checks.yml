@@ -1,0 +1,19 @@
+# Fast checks: draft Worker smoke test (in-memory KV, mock platform, no network) and a processor-name scan
+# of everything merchant-facing (www/). Nothing deploys from CI.
+name: checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - name: Worker smoke test
+        run: node worker/test/smoke.mjs
+      - name: No processor names in merchant-facing code
+        run: "! grep -RniE 'gettrx|tsys|dejavoo|ipos|priority tech|mx connect|merrick|synovus|residual' www/ --include='*.js' --include='*.html' --include='*.css' --exclude-dir=vendor"

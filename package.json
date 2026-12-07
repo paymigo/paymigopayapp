@@ -1,16 +1,30 @@
 {
   "name": "paymigo-pay-app",
-  "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "version": "0.1.0",
+  "description": "Paymigo Pay merchant app (test mode). Capacitor 9. Not uploaded anywhere.",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "serve": "python3 -m http.server 8765 --directory www",
+    "screens": "python3 tools/screens.py",
+    "sync": "cap sync",
+    "android:debug": "cap sync android && cd android && ./gradlew --no-daemon assembleDebug"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
-  "type": "commonjs",
   "dependencies": {
+    "@capacitor/android": "^9.1.0",
+    "@capacitor/app": "^9.0.0",
+    "@capacitor/core": "^9.1.0",
+    "@capacitor/haptics": "^9.0.0",
+    "@capacitor/ios": "^9.1.0",
+    "@capacitor/preferences": "^9.0.2",
+    "@capacitor/share": "^9.0.2",
+    "@capacitor/splash-screen": "^9.0.0",
+    "@capacitor/status-bar": "^9.0.0",
+    "@capgo/capacitor-native-biometric": "^9.0.0",
     "qrcode-generator": "^2.0.4"
+  },
+  "private": true,
+  "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^9.1.0",
+    "typescript": "^7.0.2"
   }
 }

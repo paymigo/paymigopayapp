@@ -1,0 +1,19 @@
+# paymigo-pay-api: DRAFT. NOT DEPLOYED. Do not run `wrangler deploy` until Ira approves going live.
+# No routes and no workers.dev URL on purpose. Secrets are set with `wrangler secret put` later, never committed:
+#   PLATFORM_SECRET_KEY  (payments platform secret key, server-side only)
+#   SESSION_SECRET       (HMAC key for merchant app sessions)
+name = "paymigo-pay-api"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+workers_dev = false
+preview_urls = false
+
+[vars]
+PLATFORM_MODE = "mock"        # "live" also needs PLATFORM_SECRET_KEY + LIVE_UNLOCKED = "yes"
+LIVE_UNLOCKED = "no"
+MESSAGES_MODE = "off"         # sign-in codes and receipts: "off" = never sent (draft)
+APP_ORIGINS = "capacitor://localhost,https://localhost,http://localhost:8765"
+
+[[kv_namespaces]]
+binding = "PAY_KV"
+id = "REPLACE_WITH_KV_ID_AT_GO_LIVE"

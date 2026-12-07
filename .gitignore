@@ -1,1 +1,10 @@
 node_modules/
+android/app/build/
+android/build/
+android/.gradle/
+android/local.properties
+android/capacitor-cordova-android-plugins/build/
+ios/DerivedData/
+ios/App/Pods/
+*.p8
+.dev.vars

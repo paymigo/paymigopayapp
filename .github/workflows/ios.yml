@@ -1,0 +1,88 @@
+# Paymigo Pay iOS builds on GitHub's macOS runners (no Mac needed).
+# 1) ios-simulator: compiles the app for the iOS Simulator on every push. No Apple account needed.
+#    Also runs the Tap to Pay engine test (native-tests/ios) with swiftc.
+# 2) ios-testflight: manual only. Signs with the App Store Connect API key and uploads ONLY if "upload" is ticked.
+#    Repo secrets (added later, never committed): ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8, APPLE_TEAM_ID
+#    The Tap to Pay entitlement (ios/App/App/App.entitlements.pending) is NOT wired until Apple approves it.
+name: ios
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      upload:
+        description: "Upload the signed build to TestFlight"
+        type: boolean
+        default: false
+jobs:
+  ios-simulator:
+    # Capacitor 9 requires Xcode 27+; the xcode-27 image is the hosted runner that has it.
+    runs-on: xcode-27
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: npm ci
+      - run: npx cap sync ios
+      - name: Xcode version
+        run: xcodebuild -version
+      - name: Tap to Pay engine test (mock)
+        run: |
+          swiftc ios/App/App/TapToPayEngine.swift native-tests/ios/main.swift -o "$RUNNER_TEMP/ttp"
+          "$RUNNER_TEMP/ttp"
+      - name: Build for iOS Simulator (unsigned)
+        run: |
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath ios/DerivedData \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PaymigoPay-simulator-app
+          path: ios/DerivedData/Build/Products/Debug-iphonesimulator/App.app
+
+  ios-testflight:
+    if: github.event_name == 'workflow_dispatch'
+    needs: ios-simulator
+    runs-on: xcode-27
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: npm ci && npx cap sync ios
+      - name: Write App Store Connect key (temp file, deleted at the end)
+        run: |
+          mkdir -p "$RUNNER_TEMP/asc"
+          printf '%s' "${{ secrets.ASC_KEY_P8 }}" > "$RUNNER_TEMP/asc/AuthKey.p8"
+      - name: Archive (automatic signing via API key)
+        run: |
+          BUILD_NUMBER=$(( $(date +%s) / 60 ))
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/PaymigoPay.xcarchive" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/asc/AuthKey.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CURRENT_PROJECT_VERSION="$BUILD_NUMBER" archive
+      - name: Export IPA
+        run: |
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/PaymigoPay.xcarchive" \
+            -exportOptionsPlist ios/App/ExportOptions.plist -exportPath "$RUNNER_TEMP/ipa" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/asc/AuthKey.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+      - name: Upload to TestFlight (only when ticked)
+        if: ${{ inputs.upload }}
+        run: |
+          mkdir -p ~/.appstoreconnect/private_keys
+          cp "$RUNNER_TEMP/asc/AuthKey.p8" ~/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8
+          xcrun altool --upload-app -f "$RUNNER_TEMP"/ipa/*.ipa -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
+      - uses: actions/upload-artifact@v4
+        with: { name: PaymigoPay-ipa, path: "${{ runner.temp }}/ipa/*.ipa" }
+      - name: Remove key
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/asc" ~/.appstoreconnect
